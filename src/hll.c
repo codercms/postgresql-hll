@@ -15,12 +15,21 @@
 
 #include <postgres.h>	// Needs to be first.
 
+#ifdef _MSC_VER
+#include <stddef.h>
+#ifndef __builtin_offsetof
+#define __builtin_offsetof(type, member) offsetof(type, member)
+#endif
+#endif
+
 #if defined(__APPLE__)
 #include <libkern/OSByteOrder.h>
 #define bswap_64 OSSwapInt64
 #elif defined(__FreeBSD__) || defined(__DragonFly__)
 #include <sys/endian.h>
 #define bswap_64 bswap64
+#elif defined(_WIN32)
+#define bswap_64(x)     _byteswap_uint64((x))
 #else
 #include <byteswap.h>
 #endif
@@ -31,6 +40,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <inttypes.h>
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
 #if PG_VERSION_NUM >= 120000
 #include "access/genam.h"
 #include "access/heapam.h"
@@ -105,6 +117,29 @@ static int32 g_default_log2m = DEFAULT_LOG2M;
 static int32 g_default_regwidth = DEFAULT_REGWIDTH;
 static int64 g_default_expthresh = DEFAULT_EXPTHRESH;
 static int32 g_default_sparseon = DEFAULT_SPARSEON;
+
+#ifdef _MSC_VER
+static inline int
+hll_ctz64(uint64_t x)
+{
+    unsigned long idx;
+
+#if defined(_M_X64) || defined(_M_ARM64)
+    _BitScanForward64(&idx, x);
+    return (int) idx;
+#else
+    if (_BitScanForward(&idx, (unsigned long) x))
+        return (int) idx;
+
+    _BitScanForward(&idx, (unsigned long) (x >> 32));
+    return (int) (idx + 32);
+#endif
+}
+
+#define HLL_CTZ64(x) hll_ctz64((x))
+#else
+#define HLL_CTZ64(x) __builtin_ctzll((x))
+#endif
 
 enum {
     MST_UNDEFINED	= 0x0,		// Invalid/undefined set.
@@ -973,7 +1008,7 @@ compressed_add(multiset_t * o_msp, uint64_t elem)
 
     uint64_t ss_val = elem >> log2nregs;
 
-    size_t p_w = ss_val == 0 ? 0 : __builtin_ctzll(ss_val) + 1;
+    size_t p_w = ss_val == 0 ? 0 : HLL_CTZ64(ss_val) + 1;
 
     Assert(ndx < msc_regs_idx_limit());
 

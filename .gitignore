@@ -1,6 +1,11 @@
 *.o
 *.so
 *.bc
+*.a
+*.dll
+*.exp
+*.lib
+*.obj
 binary.dat
 regression.out
 regression.diffs

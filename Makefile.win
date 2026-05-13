@@ -1,0 +1,57 @@
+EXTENSION = hll
+
+DATA = hll--2.10.sql hll--2.10--2.11.sql hll--2.11--2.12.sql hll--2.12--2.13.sql hll--2.13--2.14.sql hll--2.14--2.15.sql hll--2.15--2.16.sql hll--2.16--2.17.sql hll--2.17--2.18.sql hll--2.18--2.19.sql
+
+REGRESS = setup add_agg agg_oob auto_sparse card_op cast_shape copy_binary cumulative_add_cardinality_correction cumulative_add_comprehensive_promotion cumulative_add_sparse_edge cumulative_add_sparse_random cumulative_add_sparse_step cumulative_union_comprehensive cumulative_union_explicit_explicit cumulative_union_explicit_promotion cumulative_union_probabilistic_probabilistic cumulative_union_sparse_full_representation cumulative_union_sparse_promotion cumulative_union_sparse_sparse disable_hashagg equal explicit_thresh hash_any hash meta_func murmur_bigint murmur_bytea nosparse notequal scalar_oob storedproc transaction typmod typmod_insert union_op
+
+OBJS = src/hll.obj src/MurmurHash3.obj
+OBJS_CLEAN = src\hll.obj src\MurmurHash3.obj
+
+!ifndef PGROOT
+!error PGROOT is not set
+!endif
+BINDIR = $(PGROOT)\bin
+INCLUDEDIR = $(PGROOT)\include
+INCLUDEDIR_SERVER = $(PGROOT)\include\server
+LIBDIR = $(PGROOT)\lib
+PKGLIBDIR = $(PGROOT)\lib
+SHAREDIR = $(PGROOT)\share
+
+# Use $(PGROOT)\bin\pg_regress for Postgres < 17
+PG_REGRESS = $(LIBDIR)\pgxs\src\test\regress\pg_regress
+
+CFLAGS = /nologo /W4 /WX /experimental:external /external:W0 /wd4100 /wd4127 /wd4142 /wd4200 /wd4244 /wd4267 /wd4334 /wd4456 /wd4706 /wd4996 /external:I"$(INCLUDEDIR_SERVER)\port\win32_msvc" /external:I"$(INCLUDEDIR_SERVER)\port\win32" /external:I"$(INCLUDEDIR_SERVER)" /external:I"$(INCLUDEDIR)" /I"$(INCLUDEDIR_SERVER)\port\win32_msvc" /I"$(INCLUDEDIR_SERVER)\port\win32" /I"$(INCLUDEDIR_SERVER)" /I"$(INCLUDEDIR)" /Iinclude /Isrc
+
+SHLIB = $(EXTENSION).dll
+
+LIBS = "$(LIBDIR)\postgres.lib" "$(LIBDIR)\libpq.lib" "$(LIBDIR)\libintl.lib" ws2_32.lib
+
+all: $(SHLIB)
+
+.c.obj:
+	$(CC) $(CFLAGS) /TC /std:c11 /c $< /Fo$@
+
+.cpp.obj:
+	$(CC) $(CFLAGS) /TP /EHsc /c $< /Fo$@
+
+$(SHLIB): $(OBJS)
+	$(CC) $(CFLAGS) $(OBJS) $(LIBS) /link /DLL /OUT:$(SHLIB)
+
+install: all
+	if not exist "$(SHAREDIR)\extension" mkdir "$(SHAREDIR)\extension"
+	copy $(EXTENSION).control "$(SHAREDIR)\extension\"
+	for %f in ($(DATA)) do copy "%f" "$(SHAREDIR)\extension\"
+	copy $(SHLIB) "$(PKGLIBDIR)\"
+
+installcheck:
+	"$(PG_REGRESS)" --bindir="$(BINDIR)" $(REGRESS)
+
+uninstall:
+	del /f "$(PKGLIBDIR)\$(SHLIB)"
+	del /f "$(SHAREDIR)\extension\$(EXTENSION).control"
+	del /f "$(SHAREDIR)\extension\$(EXTENSION)--*.sql"
+
+clean:
+	del /f $(SHLIB) $(EXTENSION).lib $(EXTENSION).exp
+	del /f $(OBJS_CLEAN)
+	del /f /s /q results regression.diffs regression.out tmp_check tmp_check_iso log output_iso

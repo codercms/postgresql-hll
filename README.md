@@ -457,6 +457,29 @@ use:
 
         sudo apt-get install postgresql-server-dev-<YOUR_VERSION>
 
+## Windows ##
+
+Ensure [C++ support in Visual Studio](https://learn.microsoft.com/en-us/cpp/build/building-on-the-command-line?view=msvc-170#download-and-install-the-tools) is installed and run `x64 Native Tools Command Prompt for VS [version]` as administrator. Then use `nmake` to build:
+
+```cmd
+set "PGROOT=C:\Program Files\PostgreSQL\18"
+cd %TMP%
+git clone https://github.com/citusdata/postgresql-hll.git
+cd pg_cron
+nmake /F Makefile.win
+nmake /F Makefile.win install
+```
+
+### Installation Notes - Windows ###
+
+#### Missing Header ####
+
+If compilation fails with `Cannot open include file: 'postgres.h': No such file or directory`, make sure `PGROOT` is correct.
+
+#### Permissions ####
+
+If installation fails with `Access is denied`, re-run the installation instructions as an administrator.
+
 Install
 =======
 
